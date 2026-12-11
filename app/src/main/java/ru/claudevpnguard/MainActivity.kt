@@ -1,6 +1,7 @@
 package ru.claudevpnguard
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -52,12 +53,18 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, 28)
         }
         val launch = Button(this).apply {
-            text = "ОТКРЫТЬ CLAUDE"
+            text = "ПРОВЕРИТЬ И ОТКРЫТЬ CLAUDE"
             setOnClickListener { launchClaudeIfProtected() }
         }
         val settings = Button(this).apply {
             text = "Настройки VPN Android"
-            setOnClickListener { startActivity(Intent(Settings.ACTION_VPN_SETTINGS)) }
+            setOnClickListener {
+                try {
+                    startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
+                } catch (e: Exception) {
+                    detail.text = "Не удалось открыть настройки VPN: ${e.javaClass.simpleName}"
+                }
+            }
         }
         root.addView(title)
         root.addView(status)
@@ -75,27 +82,39 @@ class MainActivity : Activity() {
     }
 
     private fun refreshStatus() {
-        if (hasActiveVpn()) {
-            status.text = "VPN АКТИВЕН"
-            status.setTextColor(Color.rgb(30, 130, 70))
-            detail.text = "Проверка пройдена. Claude можно открыть."
-        } else {
-            status.text = "VPN НЕ ОБНАРУЖЕН"
+        try {
+            if (hasActiveVpn()) {
+                status.text = "VPN АКТИВЕН"
+                status.setTextColor(Color.rgb(30, 130, 70))
+                detail.text = "Проверка пройдена. Claude можно открыть."
+            } else {
+                status.text = "VPN НЕ ОБНАРУЖЕН"
+                status.setTextColor(Color.rgb(190, 45, 45))
+                detail.text = "Запуск Claude заблокирован. Сначала подключите VPN."
+            }
+        } catch (e: Exception) {
+            status.text = "НЕ УДАЛОСЬ ПРОВЕРИТЬ VPN"
             status.setTextColor(Color.rgb(190, 45, 45))
-            detail.text = "Запуск Claude заблокирован. Сначала подключите VPN."
+            detail.text = "Ошибка проверки: ${e.javaClass.simpleName}"
         }
     }
 
     private fun launchClaudeIfProtected() {
-        if (!hasActiveVpn()) {
-            refreshStatus()
-            return
+        try {
+            if (!hasActiveVpn()) {
+                refreshStatus()
+                return
+            }
+            val intent = packageManager.getLaunchIntentForPackage("com.anthropic.claude")
+            if (intent == null) {
+                detail.text = "Claude не найден. Установите официальное приложение."
+                return
+            }
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            detail.text = "Android не смог открыть Claude: приложение не найдено."
+        } catch (e: Exception) {
+            detail.text = "Ошибка запуска Claude: ${e.javaClass.simpleName}"
         }
-        val intent = packageManager.getLaunchIntentForPackage("com.anthropic.claude")
-        if (intent == null) {
-            detail.text = "Официальное приложение Claude не найдено. Установите его из Google Play."
-            return
-        }
-        startActivity(intent)
     }
 }
