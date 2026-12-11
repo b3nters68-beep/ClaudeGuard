@@ -13,13 +13,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project archive
-        run: |
-          unzip -q ClaudeGuard-Android15-source-and-build.zip -d extracted
-          ROOT_DIR="$(dirname "$(find extracted -name settings.gradle.kts -print -quit)")"
-          test -f "$ROOT_DIR/settings.gradle.kts"
-          cp -R "$ROOT_DIR"/. .
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
